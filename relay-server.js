@@ -101,10 +101,23 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
+  // friends online status: a player counts as online if they checked in within the last 60 seconds
+  if (req.method === 'GET' && url.pathname === '/presence') {
+    const ids = String(url.searchParams.get('pids') || '').toUpperCase().split(',').filter(Boolean).slice(0, 50);
+    const now = Date.now();
+    const out = {};
+    for (const pid of ids) {
+      const p = players.get(pid);
+      out[pid] = !!(p && now - p.touched < 60000);
+    }
+    return send(res, 200, out);
+  }
+
   if (req.method === 'GET' && url.pathname === '/inbox') {
     const pid = String(url.searchParams.get('pid') || '').toUpperCase();
     if (!players.has(pid)) return send(res, 404, { error: 'Register first' });
     const p = getPlayer(pid);
+    p.touched = Date.now();
     return longPoll(req, res, p.box);
   }
 
@@ -196,4 +209,3 @@ setInterval(() => {
 }, 60000).unref();
 
 server.listen(PORT, () => console.log('Party relay listening on port ' + PORT));
-
